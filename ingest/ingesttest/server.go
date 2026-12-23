@@ -1,5 +1,6 @@
 // Package ingesttest provides a controllable ingestion service for testing
-// applications against a real gRPC transport.
+// applications against a real gRPC transport. Its API is experimental and
+// may change before v1.
 package ingesttest
 
 import (

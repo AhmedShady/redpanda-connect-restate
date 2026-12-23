@@ -1,6 +1,5 @@
 version: 2
 updates:
-  # Check the client independently while the root module uses an untagged client.
   - package-ecosystem: gomod
     directory: /ingest
     schedule:
