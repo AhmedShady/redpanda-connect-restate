@@ -2,7 +2,15 @@
 
 This Go [RPC output](plugin.yaml) submits events to Restate services and virtual objects over HTTP or streaming gRPC. Any Connect input can supply the event ID and routing fields. The [examples](examples/) handle source-specific validation in Connect. This independent plugin is under development.
 
-**Build from a checkout** with Go 1.27.4 or later and the [workspace](go.work) enabled. The connector uses the [ingestion client](ingest/) in this tree. While that module is untagged, use `go build` from the repository root. A remote `go install` or a build with `GOWORK=off` cannot resolve the client version.
+## Install
+
+Install the development version with Go 1.27.4 or later.
+
+```sh
+go install github.com/AhmedShady/redpanda-connect-restate/cmd/restate-connect@main
+```
+
+Put the Go install directory on `PATH` and load [plugin.yaml](plugin.yaml) with Connect's `--rpc-plugins` flag. For reproducible builds, replace `main` with a commit hash and use the manifest from that commit.
 
 ## Quick start
 
@@ -154,7 +162,9 @@ With `trace_endpoint` set, the plugin propagates valid W3C `traceparent` and `tr
 
 ## Development
 
-The [gRPC client](ingest/) is a separate Go module. Build from a checkout with the [Go workspace](go.work) enabled to use the client in this tree. Both connector transports use event IDs. Ordered sources with exclusive ownership can use [offset deduplication](ingest/README.md#ordered-source-offsets) directly in Go. Routing, retries, credential rotation and telemetry live in the connector. The [HTTP adapter](internal/httpingest/) validates the acknowledgement and controls replay.
+The experimental [gRPC client](ingest/) is a separate Go module. The [workspace](go.work) uses the local client during development. A remote install or a build with `GOWORK=off` uses the published client commit pinned in [go.mod](go.mod).
+
+Both connector transports use event IDs. Ordered sources with exclusive ownership can use [offset deduplication](ingest/README.md#ordered-source-offsets) directly in Go. Routing, retries, credential rotation and telemetry live in the connector. The [HTTP adapter](internal/httpingest/) validates the acknowledgement and controls replay.
 
 Run the unit tests from the repository root. The [integration tests](integration/README.md) cover routing, authentication, crash recovery and failover.
 

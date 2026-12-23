@@ -4,5 +4,3 @@ use (
 	.
 	./ingest
 )
-
-replace github.com/AhmedShady/redpanda-connect-restate/ingest v0.1.0 => ./ingest
