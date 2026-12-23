@@ -1,0 +1,8 @@
+{
+  "name": "restate-connect-integration",
+  "private": true,
+  "license": "MIT",
+  "dependencies": {
+    "@restatedev/restate-sdk": "1.19.0"
+  }
+}

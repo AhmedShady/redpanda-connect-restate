@@ -1,0 +1,109 @@
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+env:
+  GOTOOLCHAIN: local
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.27.x
+          check-latest: true
+      - name: Check module dependencies
+        env:
+          GOWORK: 'off'
+        run: |
+          # Tidy ignores the workspace. Use the checkout until the client is tagged.
+          cp go.mod go.sum "$RUNNER_TEMP/"
+          mod="$RUNNER_TEMP/go.mod"
+          go mod edit -modfile="$mod" -replace="$(go -C ingest list -m)=$PWD/ingest"
+          go mod tidy -modfile="$mod" -diff
+          go mod verify -modfile="$mod"
+      - run: go vet ./...
+      - run: go test -race -shuffle=on ./...
+      - run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      - run: go build -trimpath ./cmd/restate-connect
+
+  ingest:
+    env:
+      GOWORK: 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.26.12
+          cache-dependency-path: ingest/go.sum
+      - name: Check the standalone client
+        working-directory: ingest
+        run: |
+          go mod tidy -diff
+          go mod verify
+          go vet ./...
+          go test -race -shuffle=on ./...
+      - run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+        working-directory: ingest
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+        working-directory: ingest
+
+  tigerbeetle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.27.x
+          check-latest: true
+      - run: |
+          ./integration/install-linux.sh "$RUNNER_TEMP/ledger-tools"
+          echo "$RUNNER_TEMP/ledger-tools" >> "$GITHUB_PATH"
+      - run: ./integration/run.sh offsets
+      - run: ./integration/run.sh routing
+      - run: ./integration/run.sh tigerbeetle
+      - run: ./integration/run.sh auth
+      - run: ./integration/run.sh replica-failover
+      - run: ./integration/run.sh restate-failover
+
+  queues:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.27.x
+          check-latest: true
+      - name: Run the documented quick start
+        run: |
+          ./integration/install-linux.sh "$RUNNER_TEMP/quickstart-tools" quickstart
+          export PATH="$RUNNER_TEMP/quickstart-tools:$PATH"
+          ./integration/run.sh quickstart
+          ./integration/run.sh quickstart grpc
+      - run: |
+          ./integration/install-linux.sh "$RUNNER_TEMP/queue-tools" queues
+          echo "$RUNNER_TEMP/queue-tools" >> "$GITHUB_PATH"
+      - run: ./integration/run.sh kafka
+      - name: Test SQS with a long temporary path
+        run: |
+          export TMPDIR="$RUNNER_TEMP/$(printf 'long-path-%.0s' {1..12})"
+          mkdir -p "$TMPDIR"
+          ./integration/run.sh sqs

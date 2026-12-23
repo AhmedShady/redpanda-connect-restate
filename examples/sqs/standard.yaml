@@ -1,0 +1,28 @@
+# SQS Standard can deliver out of order. Use a stable JSON event_id across publications.
+http:
+  enabled: false
+input:
+  aws_sqs:
+    url: ${QUEUE_URL}
+    region: ${AWS_REGION}
+    endpoint: "${SQS_ENDPOINT:}"
+    wait_time_seconds: ${SQS_WAIT_TIME_SECONDS:20}
+    message_timeout: ${SQS_MESSAGE_TIMEOUT:30s}
+pipeline:
+  threads: 1
+output:
+  retry:
+    backoff:
+      initial_interval: 2s
+      max_interval: 30s
+      max_elapsed_time: 0s
+    output:
+      restate:
+        transport: ${RESTATE_TRANSPORT:http}
+        endpoint: ${RESTATE_ENDPOINT}
+        service: Orders
+        handler: ingest
+        namespace: ${FEED_NAMESPACE}
+        idempotency_key: '${! json("event_id") }'
+        ordering: unordered
+        max_in_flight: 1

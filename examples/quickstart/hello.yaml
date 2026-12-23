@@ -1,0 +1,17 @@
+http:
+  enabled: false
+
+input:
+  generate:
+    interval: ""
+    count: 1
+    mapping: 'root = {"event_id": "hello-1", "name": "Ada"}'
+
+output:
+  restate:
+    transport: ${RESTATE_TRANSPORT:http}
+    endpoint: ${RESTATE_ENDPOINT:http://127.0.0.1:8080}
+    service: Greeter
+    handler: greet
+    namespace: quickstart
+    idempotency_key: '${! json("event_id") }'

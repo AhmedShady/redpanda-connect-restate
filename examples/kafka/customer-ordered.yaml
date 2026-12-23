@@ -1,0 +1,33 @@
+# Partition by customer_id and keep that mapping stable across rebalances and resizes.
+# Events for other customers in the same partition batch can be submitted concurrently.
+http:
+  enabled: false
+input:
+  redpanda:
+    seed_brokers: ["${KAFKA_BROKER}"]
+    topics: ["${KAFKA_TOPIC}"]
+    consumer_group: ${KAFKA_CONSUMER_GROUP}
+    start_offset: earliest
+    auto_replay_nacks: true
+    unordered_processing:
+      enabled: false
+pipeline:
+  threads: 1
+output:
+  retry:
+    backoff:
+      initial_interval: 2s
+      max_interval: 30s
+      max_elapsed_time: 0s
+    output:
+      restate:
+        transport: ${RESTATE_TRANSPORT:http}
+        endpoint: ${RESTATE_ENDPOINT}
+        service: OrderUpdates
+        handler: ingest
+        key: '${! json("customer_id") }'
+        namespace: ${FEED_NAMESPACE}
+        idempotency_key: '${! json("event_id") }'
+        ordering: per_key
+        concurrency: ${RESTATE_CONCURRENCY:8}
+        max_in_flight: 1

@@ -1,0 +1,85 @@
+http:
+  enabled: false
+cache_resources:
+  - label: cdc_progress
+    file:
+      # Create this directory first. Each subscription needs its own checkpoint.
+      directory: "${CHECKPOINT_DIR}/analytics"
+input:
+  tigerbeetle_cdc:
+    cluster_id: "${TIGERBEETLE_CLUSTER_ID}"
+    addresses: ["${TIGERBEETLE_ADDRESS}"]
+    progress_cache: cdc_progress
+    # Required to keep a failed batch from advancing the checkpoint.
+    auto_replay_nacks: true
+    event_count_max: ${TIGERBEETLE_BATCH_SIZE:128}
+    idle_interval_ms: 100
+pipeline:
+  threads: 1
+  processors:
+    # A failed mapping leaves the incoming message intact. Clear the validated
+    # identity first so errors still fail closed across the RPC output boundary.
+    - mapping: |
+        meta restate_event_id = deleted()
+        meta restate_key = deleted()
+    # Validate independently, then reassemble the batch in source order.
+    - parallel:
+        cap: 8
+        processors:
+          - mapping: |
+              map valid_id {
+                # Compare equal-length decimal strings to preserve all 128 bits.
+                root = this.type() == "string" && this.re_match("^[1-9][0-9]{0,38}$") &&
+                  (this.length() < 39 || this < "340282366920938463463374607431768211455")
+              }
+
+              let event = if errored() { throw("upstream processing failed") } else { this }
+              let timestamp = $event.timestamp
+              let source_timestamp = @timestamp
+              let checked_timestamp = if $timestamp.type() == "string" && $source_timestamp.type() == "string" &&
+                $timestamp == $source_timestamp && $timestamp.re_match("^[1-9][0-9]{0,19}$") &&
+                ($timestamp.length() < 20 || $timestamp <= "18446744073709551615") {
+                $timestamp
+              } else {
+                throw("expected matching TigerBeetle event and metadata timestamps in nanoseconds")
+              }
+
+              let debit = $event.debit_account.id
+              let credit = $event.credit_account.id
+              let transfer = $event.transfer.id
+              let pending = $event.transfer.pending_id
+              let payment = match $event.type {
+                "single_phase" => $transfer
+                "two_phase_pending" => $transfer
+                "two_phase_expired" => $transfer
+                "two_phase_posted" => $pending
+                "two_phase_voided" => $pending
+                _ => throw("invalid TigerBeetle event type")
+              }
+              let identity = if $debit.apply("valid_id") && $credit.apply("valid_id") &&
+                $transfer.apply("valid_id") && $payment.apply("valid_id") {
+                $checked_timestamp
+              } else {
+                throw("invalid TigerBeetle account or transfer ID")
+              }
+
+              meta restate_event_id = $identity
+output:
+  retry:
+    backoff:
+      initial_interval: 2s
+      max_interval: 30s
+      max_elapsed_time: 0s  # Retry in place until the batch succeeds.
+    output:
+      restate:
+        transport: ${RESTATE_TRANSPORT}
+        endpoint: ${RESTATE_ENDPOINT}
+        service: Analytics
+        handler: record
+        # Keep this stable across replays. Deduplication expires with Restate's retention.
+        namespace: ${FEED_NAMESPACE}
+        idempotency_key: '${! meta("restate_event_id") }'
+        ordering: unordered
+        max_in_flight: 1
+        concurrency: ${RESTATE_CONCURRENCY:1}
+        grpc_streams: ${RESTATE_GRPC_STREAMS:1}

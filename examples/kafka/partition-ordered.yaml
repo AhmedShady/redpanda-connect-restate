@@ -1,0 +1,49 @@
+# Records are submitted serially in each partition. Use a stable, unique JSON event_id.
+http:
+  enabled: false
+input:
+  redpanda:
+    seed_brokers: ["${KAFKA_BROKER}"]
+    topics: ["${KAFKA_TOPIC}"]
+    consumer_group: ${KAFKA_CONSUMER_GROUP}
+    start_offset: earliest
+    auto_replay_nacks: true
+    unordered_processing:
+      enabled: false
+pipeline:
+  threads: 1
+  processors:
+    - mapping: |
+        meta restate_event_id = deleted()
+        meta restate_partition = deleted()
+    - mapping: |
+        # Record headers are strings and can overwrite Kafka metadata.
+        meta restate_partition = if !errored() && @kafka_partition.type() == "number" {
+          @kafka_partition.string()
+        } else {
+          throw("missing or overwritten partition")
+        }
+        meta restate_event_id = if this.event_id.type() == "string" {
+          this.event_id
+        } else {
+          throw("expected a string event_id")
+        }
+output:
+  retry:
+    backoff:
+      initial_interval: 2s
+      max_interval: 30s
+      max_elapsed_time: 0s
+    output:
+      restate:
+        transport: ${RESTATE_TRANSPORT:http}
+        endpoint: ${RESTATE_ENDPOINT}
+        service: Orders
+        handler: ingest
+        namespace: ${FEED_NAMESPACE}
+        idempotency_key: '${! meta("restate_event_id") }'
+        ordering: per_key
+        ordering_key: '${! meta("restate_partition") }'
+        # The input batch contains one partition and therefore one ordering group.
+        concurrency: 1
+        max_in_flight: 1

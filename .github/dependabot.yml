@@ -1,0 +1,22 @@
+version: 2
+updates:
+  # Check the client independently while the root module uses an untagged client.
+  - package-ecosystem: gomod
+    directory: /ingest
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: npm
+    directory: /integration
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

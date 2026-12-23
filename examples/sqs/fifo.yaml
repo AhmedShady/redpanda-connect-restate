@@ -1,0 +1,33 @@
+# Publish each JSON order_id as the SQS MessageGroupId. SQS orders within each group.
+# Connect v4.124.0 does not expose MessageGroupId as metadata. Route using the JSON order_id.
+http:
+  enabled: false
+input:
+  aws_sqs:
+    url: ${QUEUE_URL}
+    region: ${AWS_REGION}
+    endpoint: "${SQS_ENDPOINT:}"
+    wait_time_seconds: ${SQS_WAIT_TIME_SECONDS:20}
+    message_timeout: ${SQS_MESSAGE_TIMEOUT:30s}
+    max_number_of_messages: 1
+    # Connect can prefetch one more message whose visibility may expire during a stall.
+    max_outstanding_messages: 1
+pipeline:
+  threads: 1
+output:
+  retry:
+    backoff:
+      initial_interval: 2s
+      max_interval: 30s
+      max_elapsed_time: 0s
+    output:
+      restate:
+        transport: ${RESTATE_TRANSPORT:http}
+        endpoint: ${RESTATE_ENDPOINT}
+        service: OrderUpdates
+        handler: ingest
+        key: '${! json("order_id") }'
+        namespace: ${FEED_NAMESPACE}
+        idempotency_key: '${! json("event_id") }'
+        ordering: strict
+        max_in_flight: 1

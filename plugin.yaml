@@ -1,0 +1,104 @@
+name: restate
+type: output
+summary: Send events to Restate with a stable idempotency key per invocation.
+command: [restate-connect]
+fields:
+  - name: transport
+    type: string
+    description: Use http or grpc.
+  - name: endpoint
+    type: string
+    description: Restate ingress origin. Plain HTTP requires a literal loopback IP such as 127.0.0.1. Use HTTPS for hostnames and bearer tokens.
+  - name: service
+    type: string
+    description: Restate service or virtual object. Workflow starts are unsupported.
+  - name: handler
+    type: string
+    description: Handler to invoke asynchronously.
+  - name: key
+    type: string
+    default: ""
+    description: String metadata or JSON lookup for the virtual object key. Leave empty for regular services.
+  - name: namespace
+    type: string
+    description: Stable identifier unique to the source incarnation and subscription. Replays after Restate's idempotency retention can invoke the handler again.
+  - name: idempotency_key
+    type: string
+    description: Required string metadata or JSON lookup. Use a unique event ID that stays stable across retries and restarts. If processing can fail, publish the ID in metadata only after final validation.
+  - name: content_type
+    type: string
+    default: application/json
+    description: Media type of the original message body.
+  - name: token_env
+    type: string
+    default: ""
+    description: Name of the environment variable containing the bearer token.
+  - name: token_file
+    type: string
+    default: ""
+    description: Path to a file containing the bearer token.
+  - name: tls_ca_file
+    type: string
+    default: ""
+    description: Path to PEM CA certificates to add to the system trust store for HTTPS.
+  - name: tls_cert_file
+    type: string
+    default: ""
+    description: Path to the PEM client certificate chain for mutual TLS. Reloaded on new handshakes. Requires tls_key_file and HTTPS.
+  - name: tls_key_file
+    type: string
+    default: ""
+    description: Path to the PEM client private key for mutual TLS. Requires tls_cert_file and HTTPS.
+  - name: ordering
+    type: string
+    default: strict
+    description: >-
+      Within a batch, strict waits for each acceptance, per_key serializes sends
+      by group and object, and unordered allows any submission order.
+      Across retries, the input must hold the next batch until acknowledgement
+      for the whole feed (strict) or each affected group and object (per_key).
+      One or more later batches can pass a failed batch during retry backoff.
+  - name: ordering_key
+    type: string
+    default: ""
+    description: String metadata or JSON lookup grouping sends in per_key mode. Defaults to key. Required for per_key delivery to a regular service. Within a batch, sends to the same object still serialize if its group changes.
+  - name: concurrency
+    type: int
+    default: 1
+    description: Maximum concurrent sends, 1 to 1024. Strict ordering requires 1.
+  - name: concurrency_scope
+    type: string
+    default: batch
+    description: Use batch for a separate limit per batch, or output to share the limit across unordered batches as slots become free.
+  - name: max_in_flight
+    type: int
+    default: 1
+    description: Concurrent batches, 1 to 64. Values above 1 require unordered delivery. In batch scope the product with concurrency must not exceed 1024.
+  - name: grpc_streams
+    type: int
+    default: 1
+    description: Independent gRPC streams to one ingress, from 1 to 8. Cannot exceed send concurrency.
+  - name: grpc_admission
+    type: string
+    default: credit
+    description: Wait for credit before admission (credit), queue within producer limits (buffered), or size the queue using recent credit updates (windowed). All modes wait for durable commits. A timed-out record may still be queued when a retry arrives.
+  - name: timeout
+    type: string
+    default: 10s
+    description: Deadline for each send attempt.
+  - name: max_retries
+    type: int
+    default: 2
+    description: Additional attempts for transient errors before returning a failure.
+  - name: metrics_address
+    type: string
+    default: ""
+    description: Optional loopback IP and port for Prometheus scrapes at /metrics. Use a different port for each output.
+  - name: trace_endpoint
+    type: string
+    default: ""
+    description: Optional OTLP HTTP collector URL. Plaintext requires a literal loopback IP. The default path is /v1/traces.
+  - name: trace_sample_ratio
+    type: float
+    default: 0.01
+    description: Local sampling probability. With trace_endpoint set, zero only propagates valid upstream W3C trace context.
