@@ -3,6 +3,6 @@
   "private": true,
   "license": "MIT",
   "dependencies": {
-    "@restatedev/restate-sdk": "1.19.0"
+    "@restatedev/restate-sdk": "1.19.1"
   }
 }
