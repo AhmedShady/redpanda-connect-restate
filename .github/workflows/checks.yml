@@ -15,25 +15,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: 1.27.x
           check-latest: true
-      - name: Check module dependencies
+      - name: Test the connector with the pinned client
         env:
           GOWORK: 'off'
         run: |
-          # Tidy ignores the workspace. Use the checkout until the client is tagged.
-          cp go.mod go.sum "$RUNNER_TEMP/"
-          mod="$RUNNER_TEMP/go.mod"
-          go mod edit -modfile="$mod" -replace="$(go -C ingest list -m)=$PWD/ingest"
-          go mod tidy -modfile="$mod" -diff
-          go mod verify -modfile="$mod"
+          go mod tidy -diff
+          go mod verify
+          go test -mod=readonly ./...
+          go build -mod=readonly -trimpath -o "$RUNNER_TEMP/restate-connect" ./cmd/restate-connect
+          "$RUNNER_TEMP/restate-connect" lint examples/quickstart/hello.yaml
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - run: go vet ./...
       - run: go test -race -shuffle=on ./...
       - run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
-      - run: go build -trimpath ./cmd/restate-connect
 
   ingest:
     env:
@@ -44,9 +43,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.26.12
+          go-version: 1.26.x
+          check-latest: true
           cache-dependency-path: ingest/go.sum
       - name: Check the standalone client
         working-directory: ingest
@@ -55,6 +55,9 @@ jobs:
           go mod verify
           go vet ./...
           go test -race -shuffle=on ./...
+      - name: Check Go 1.25 language features only
+        working-directory: ingest
+        run: go test -run='^$' -gcflags=-lang=go1.25 ./...
       - run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
         working-directory: ingest
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
@@ -67,7 +70,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: 1.27.x
           check-latest: true
@@ -88,7 +91,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: 1.27.x
           check-latest: true

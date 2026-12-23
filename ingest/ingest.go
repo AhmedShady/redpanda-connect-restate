@@ -1,4 +1,10 @@
 // Package ingest sends asynchronous invocations over Restate's streaming gRPC ingestion API.
+//
+// The API is experimental and may change before v1. Use [Client.NewProducer]
+// with stable idempotency keys or [Client.NewExactlyOnceProducer] with a
+// single ordered, replayable source. A successful [Ack.Wait] confirms durable
+// acceptance, including a deduplicated replay. Track handler completion and
+// external effects separately. Callers own checkpointing and replay.
 package ingest
 
 import (
