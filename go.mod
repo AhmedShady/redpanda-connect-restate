@@ -1,12 +1,12 @@
 module github.com/AhmedShady/redpanda-connect-restate
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/AhmedShady/redpanda-connect-restate/ingest v0.0.0-20261223165625-87baa65f7fba
 	github.com/prometheus/client_golang v1.25.0
 	github.com/redpanda-data/benthos/v4 v4.86.0
-	github.com/redpanda-data/connect/v4 v4.124.0
+	github.com/redpanda-data/connect/v4 v4.125.0
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.48.0
 	go.opentelemetry.io/otel/sdk v1.48.0
